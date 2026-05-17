@@ -8,20 +8,20 @@ from datetime import datetime, timedelta
 st.set_page_config(page_title="LOGISYNCH TMS v1.0", layout="wide", initial_sidebar_state="expanded")
 
 # --- INITIALIZE DATABASE SIMULATION (SESSION STATE) ---
-if 'initialized' not in st.state_session:
-    st.state_session.initialized = True
-    st.state_session.orders = [
+if 'initialized' not in st.session_state:
+    st.session_state.initialized = True
+    st.session_state.orders = [
         {
             "internal_id": "ZL/2026/05/001", "client_ref": "REF-ABC-99", "client_email": "biuro@klient.pl",
             "from_code": "60-100", "to_code": "DE-10115", "km": 280, "fracht": 450, "currency": "EUR",
             "status": "Przypisane", "cmr_load": None, "cmr_unload": None, "invoice_generated": False, "invoice_sent": False
         }
     ]
-    st.state_session.drivers = [
+    st.session_state.drivers = [
         {"name": "Jan Kowalski", "truck": "WI 12345", "adr": "2027-12-31", "badania": "2026-09-15", "prawo_jazdy": "2030-01-01"},
         {"name": "Piotr Nowak", "truck": "WE 98765", "adr": "2026-06-20", "badania": "2026-05-30", "prawo_jazdy": "2028-11-12"}
     ]
-    st.state_session.custom_tabs = ["Ogólne", "Ustawienia Floty"]
+    st.session_state.custom_tabs = ["Ogólne", "Ustawienia Floty"]
 
 # --- POINT 11: ROLE-BASED ACCESS CONTROL (RBAC) ---
 st.sidebar.title("🔐 LOGISYNCH TMS")
@@ -100,7 +100,7 @@ if current_user_role == "Spedytor / Admin":
         with st.form("order_form"):
             col_a, col_b = st.columns(2)
             with col_a:
-                v_int_id = st.text_input("Wewnętrzny numer zlecenia (Generowany automatycznie):", f"ZL/2026/05/{len(st.state_session.orders)+1:03d}")
+                v_int_id = st.text_input("Wewnętrzny numer zlecenia (Generowany automatycznie):", f"ZL/2026/05/{len(st.session_state.orders)+1:03d}")
                 v_client_ref = st.text_input("Numer zlecenia zleceniodawcy (Do fakturowania):", value=ai_data["ref"])
                 v_from = st.text_input("Kod i miejsce załadunku:", value=ai_data["from"])
                 v_to = st.text_input("Kod i miejsce rozładunku:", value=ai_data["to"])
@@ -112,7 +112,7 @@ if current_user_role == "Spedytor / Admin":
                 
             submit_order = st.form_submit_button("💾 Wystaw i zapisz zlecenie w systemie")
             if submit_order:
-                st.state_session.orders.append({
+                st.session_state.orders.append({
                     "internal_id": v_int_id, "client_ref": v_client_ref, "client_email": v_email,
                     "from_code": v_from, "to_code": v_to, "km": v_km, "fracht": v_fracht, "currency": v_currency,
                     "status": "Przypisane", "cmr_load": None, "cmr_unload": None, "invoice_generated": False, "invoice_sent": False
@@ -121,7 +121,7 @@ if current_user_role == "Spedytor / Admin":
 
         # --- POINT 10: DASHBOARD WITH ORDERS & 1-CLICK SENDING ---
         st.subheader("📋 Monitor i Zarządzanie Statusami Zleceń")
-        for idx, o in enumerate(st.state_session.orders):
+        for idx, o in enumerate(st.session_state.orders):
             with st.expander(f"🔹 {o['internal_id']} (Klient Ref: {o['client_ref']}) | Status: {o['status']}"):
                 st.write(f"**Trasa:** {o['from_code']} ➔ {o['to_code']} ({o['km']} km) | **Fracht:** {o['fracht']} {o['currency']}")
                 
@@ -143,7 +143,7 @@ if current_user_role == "Spedytor / Admin":
     # --- POINT 14: DRIVERS DOCUMENT EXPIRATION TRACKING ---
     with app_tabs[2]:
         st.header("🪪 Ważność Dokumentów Kierowców")
-        df_drivers = pd.DataFrame(st.state_session.drivers)
+        df_drivers = pd.DataFrame(st.session_state.drivers)
         st.dataframe(df_drivers, use_container_width=True)
         
         st.subheader("➕ Dodaj nowy dokument/kierowcę")
@@ -154,7 +154,7 @@ if current_user_role == "Spedytor / Admin":
             d_bad = st.date_input("Ważność badań lekarskich:")
             submit_driver = st.form_submit_button("Zapisz kierowcę")
             if submit_driver:
-                st.state_session.drivers.append({
+                st.session_state.drivers.append({
                     "name": d_name, "truck": d_truck, "adr": str(d_adr), "badania": str(d_bad), "prawo_jazdy": "2030-01-01"
                 })
                 st.success("Kierowca dodany do bazy.")
@@ -164,12 +164,12 @@ if current_user_role == "Spedytor / Admin":
     with app_tabs[3]:
         st.header("🏢 Zarządzanie Strukturą Firmy")
         st.write("Aktualne dynamiczne zakładki systemu:")
-        for ct in st.state_session.custom_tabs:
+        for ct in st.session_state.custom_tabs:
             st.info(f"📁 Zakładka: {ct}")
             
         new_tab_name = st.text_input("Wpisz nazwę nowej zakładki, którą chcesz utworzyć w systemie:")
         if st.button("➕ Dodaj zakładkę") and new_tab_name:
-            st.state_session.custom_tabs.append(new_tab_name)
+            st.session_state.custom_tabs.append(new_tab_name)
             st.success(f"Utworzono nową dedykowaną przestrzeń: {new_tab_name}")
             st.rerun()
 
@@ -180,7 +180,7 @@ elif current_user_role == "Kierowca":
     
     # Take the latest uncompleted order for simulation
     active_order = None
-    for o in st.state_session.orders:
+    for o in st.session_state.orders:
         if o['status'] != "Zakończone i Zafakturowane":
             active_order = o
             break
@@ -215,7 +215,7 @@ elif current_user_role == "Kierowca":
             st.write(f"🏁 **Miejsce docelowe rozładunku:** {active_order['to_code']}")
             
             # Map parameters
-            st.info("🗺️ Nawigacja Ciężarowa aktywna. Omijanie wiaduktów poniżej 4m.")
+            st.info("🗺️ Nawigacja Ciężarowa active. Omijanie wiaduktów poniżej 4m.")
             
             uploaded_cmr_u = st.file_uploader("📷 Zrób zdjęcie / Wgraj CMR końcową (Rozładunek):", type=["jpg", "png"], key="driver_unload_upload")
             if uploaded_cmr_u:
@@ -234,7 +234,7 @@ elif current_user_role == "Księgowość":
     st.write("Lista zleceń zamkniętych, oczekujących na rozliczenie finansowe:")
     
     billing_data = []
-    for o in st.state_session.orders:
+    for o in st.session_state.orders:
         billing_data.append({
             "Zlecenie": o["internal_id"], "Ref Klienta": o["client_ref"],
             "Kwota": f"{o['fracht']} {o['currency']}", "Status Dokumentów": "Komplet (CMR + Zlecenie)",
